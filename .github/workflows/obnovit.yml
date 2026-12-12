@@ -1,4 +1,4 @@
-# Каждые 10 минут забирает календари занятости у моста и кладёт сюда — GitHub Pages отдаёт их Суточно.
+# Мост сам кладёт сюда календарь сразу после брони (API GitHub); робот — запасной: каждые 10 минут забирает календари занятости у моста и кладёт сюда — GitHub Pages отдаёт их Суточно.
 name: obnovit
 on:
   schedule:
@@ -37,5 +37,5 @@ jobs:
           git config user.name 'kalendari-bot'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A "$PAPKA"
-          git diff --cached --quiet || { git commit -q -m "занятость $(date -u +%FT%TZ)" && git push -q; }
+          git diff --cached --quiet || { git commit -q -m "занятость $(date -u +%FT%TZ)" && { git push -q || { git pull -q --rebase -X theirs && git push -q; }; }; }
           [ "$sbojev" -lt 5 ]
