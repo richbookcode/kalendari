@@ -1,0 +1,40 @@
+# Каждые 10 минут забирает календари занятости у моста и кладёт сюда — GitHub Pages отдаёт их Суточно.
+name: obnovit
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: obnovit
+jobs:
+  obnovit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Забрать календари
+        env:
+          MOST: https://bron-astana.bron-astana.workers.dev/z/a41f0eb2f28e879f8b9c0e4d
+          PAPKA: a41f0eb2f28e879f8b9c0e4d
+        run: |
+          set -u
+          sbojev=0
+          for s in mangilik38 galamat48 maiami114 sat271 syganak667; do
+            if curl -fsS --retry 3 --retry-delay 5 -m 40 "$MOST/$s.ics" -o novyj.ics && grep -q 'END:VCALENDAR' novyj.ics; then
+              # DTSTAMP меняется на каждом запросе — сравниваем без него, чтобы не коммитить пустое
+              if [ ! -f "$PAPKA/$s.ics" ] || ! diff -q <(grep -v '^DTSTAMP' novyj.ics) <(grep -v '^DTSTAMP' "$PAPKA/$s.ics") >/dev/null; then
+                mv novyj.ics "$PAPKA/$s.ics"
+              fi
+            else
+              echo "::warning::$s не забрал"; sbojev=$((sbojev+1))
+            fi
+          done
+          rm -f novyj.ics
+          # раз в сутки — отметка жизни (без коммитов 60 дней GitHub выключает расписание)
+          date -u +%F > "$PAPKA/zhivo.txt"
+          git config user.name 'kalendari-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A "$PAPKA"
+          git diff --cached --quiet || { git commit -q -m "занятость $(date -u +%FT%TZ)" && git push -q; }
+          [ "$sbojev" -lt 5 ]
